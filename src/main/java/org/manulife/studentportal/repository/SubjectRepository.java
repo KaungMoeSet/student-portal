@@ -1,0 +1,12 @@
+package org.manulife.studentportal.repository;
+
+import org.manulife.studentportal.entity.ClassRoom;
+import org.manulife.studentportal.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface ClassRoomRepository extends JpaRepository<ClassRoom, Long> {
+}
