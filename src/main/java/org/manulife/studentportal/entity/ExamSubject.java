@@ -10,36 +10,30 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(
-        name = "subject_exams",
+        name = "exam_subjects",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        columnNames = {"exam_cycle_id", "class_subject_id"}
+                        columnNames = {"exam_cycle_id", "class_subject_id", "deleted"}
                 )
-        },
-        indexes = {
-                @Index(name = "idx_subject_exam_subject", columnList = "subject_id")
         }
 )
 @Getter
 @Setter
-@SQLDelete(sql = "UPDATE subject_exams SET deleted = true WHERE id = ?")
+@SQLDelete(sql = "UPDATE exam_subjects SET deleted = true, version = version + 1 WHERE id = ? and version = ?")
 @SQLRestriction("deleted = false")
-public class SubjectExam extends BaseEntity {
+public class ExamSubject extends BaseEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "exam_cycle_id")
     private ExamCycle examCycle;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "class_subject_id")
     private ClassSubject classSubject;
 
-    @Column(nullable = false)
-    private LocalDateTime startDateTime;
+    private LocalDateTime startTime;
 
-    @Column(nullable = false)
-    private LocalDateTime endDateTime;
+    private LocalDateTime endTime;
 
-    @Column(nullable = false)
-    private Double maxMarks = 100.0;
+    private Integer maxMarks;
 }

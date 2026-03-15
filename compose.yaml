@@ -1,0 +1,64 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: student_portal
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: Admin123
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_MAX_ACTIVE: 8
+      REDIS_MAX_IDLE: 8
+      REDIS_MIN_IDLE: 0
+      REDIS_TIMEOUT: 60000
+      REDIS_CONNECT_TIMEOUT: 60000
+      JWT_EXPIRATION: 86400000
+      JWT_SECRET: c2VjcmV0MTIzLWZvci1sb2NhbC10ZXN0aW5n
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: student_portal
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: Admin123
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Asia/Rangoon
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis/redis-stack:latest
+    environment:
+      REDIS_ARGS: "--appendonly yes"
+    ports:
+      - "6379:6379"
+      - "8001:8001"  # RedisInsight UI
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql_data:
+  redis_data:

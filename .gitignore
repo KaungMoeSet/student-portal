@@ -1,0 +1,52 @@
+## Project docs/local notes
+HELP.md
+
+## Build outputs
+target/
+build/
+!**/src/main/**/target/
+!**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+## Maven wrapper binary (downloaded locally)
+.mvn/wrapper/maven-wrapper.jar
+
+## Java / Spring runtime artifacts
+*.log
+logs/
+hs_err_pid*
+
+## Environment and local overrides
+.env
+.env.*
+*.local
+
+## IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+## VS Code
+.vscode/
+
+## Eclipse / STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+## NetBeans
+nbproject/private/
+nbbuild/
+dist/
+nbdist/
+.nb-gradle/
+
+## OS files
+.DS_Store
+Thumbs.db

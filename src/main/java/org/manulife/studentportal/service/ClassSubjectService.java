@@ -1,4 +1,11 @@
 package org.manulife.studentportal.service;
 
-public interface ClassSubjectServiceImpl {
+import org.manulife.studentportal.dto.teacher.AssignTeacherRequest;
+import org.manulife.studentportal.dto.teacher.ClassSubjectResponse;
+
+public interface ClassSubjectService {
+
+    ClassSubjectResponse createAssignment(AssignTeacherRequest request);
+
+    void deleteAssignment(Long classSubjId);
 }

@@ -7,25 +7,27 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Table(name = "marks")
+@Table(
+        name = "marks",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        columnNames = {"student_id", "exam_subject_id", "deleted"}
+                )
+        }
+)
 @Getter
 @Setter
-@SQLDelete(sql = "UPDATE marks SET deleted = true WHERE id = ?")
+@SQLDelete(sql = "UPDATE marks SET deleted = true, version = version + 1 WHERE id = ? and version = ?")
 @SQLRestriction("deleted = false")
-public class Marks extends BaseEntity {
+public class Mark extends BaseEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id")
     private Student student;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "exam_id")
-    private Exam exam;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "exam_subject_id")
+    private ExamSubject examSubject;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "subject_id")
-    private Subject subject;
-
-    @Column(nullable = false)
-    private Double score;
+    private Integer score;
 }

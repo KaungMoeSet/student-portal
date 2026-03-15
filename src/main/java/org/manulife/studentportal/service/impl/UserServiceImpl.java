@@ -1,9 +1,9 @@
 package org.manulife.studentportal.service.impl;
 
+import org.manulife.studentportal.dto.user.*;
+import org.manulife.studentportal.enums.Role;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.manulife.studentportal.dto.user.ResetPasswordResponse;
-import org.manulife.studentportal.dto.user.UserSummaryDto;
 import org.manulife.studentportal.entity.User;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.repository.UserRepository;
@@ -19,11 +19,42 @@ import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
-public class AdminServiceImpl implements UserService {
+public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
+
+    @Override
+    @Transactional
+    public CreateUserResponse createUser(CreateUserRequest request) {
+        User user = new User();
+        user.setUsername(request.username());
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRole(Role.ADMIN);
+
+        userRepository.save(user);
+        return new CreateUserResponse("User successfully created.");
+    }
+
+    @Override
+    @Transactional
+    public UpdateUserResponse updateUser(Long userId, UpdateUserRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        user.setUsername(request.username());
+        userRepository.save(user);
+        return new UpdateUserResponse("Username successfully updated.");
+    }
+
+    @Override
+    @Transactional
+    public void deleteUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        userRepository.delete(user);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -34,11 +65,12 @@ public class AdminServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void terminateUserSession(Long userId) {
+    public TerminateSessionResponse terminateUserSession(Long userId) {
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User not found with id: " + userId);
         }
         tokenService.removeActiveSession(userId);
+        return new TerminateSessionResponse("User session terminated successfully");
     }
 
     @Override
@@ -47,17 +79,13 @@ public class AdminServiceImpl implements UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
-        // Generate a random temporary password (e.g., 8 chars alphanumeric)
         String tempPassword = RandomPasswordGenerator.generateRandomPassword(8);
 
-        // Encode and set
         user.setPassword(passwordEncoder.encode(tempPassword));
         user.setPasswordResetRequired(true);
         user.setTempPasswordExpiry(LocalDateTime.now().plusDays(1));
 
-        // Invalidate any active session immediately
         tokenService.removeActiveSession(userId);
-
         userRepository.save(user);
 
         return new ResetPasswordResponse(tempPassword, "Temporary password set. User must change it within 24 hours.");

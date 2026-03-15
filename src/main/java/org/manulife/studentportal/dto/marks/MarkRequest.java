@@ -4,11 +4,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
-public class MarksRequest {
+public class MarkRequest {
     @NotNull
     private Long studentId;
-    @NotNull
-    private Long examId;
     @NotNull
     private Double marksObtained;
 }

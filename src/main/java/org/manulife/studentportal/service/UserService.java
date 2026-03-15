@@ -1,15 +1,20 @@
 package org.manulife.studentportal.service;
 
-import org.manulife.studentportal.dto.user.ResetPasswordResponse;
-import org.manulife.studentportal.dto.user.UserSummaryDto;
+import org.manulife.studentportal.dto.user.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-public interface AdminService {
+public interface UserService {
+
+    CreateUserResponse createUser(CreateUserRequest request);
+
+    void deleteUser(Long userId);
+
+    UpdateUserResponse updateUser(Long userId, UpdateUserRequest request);
 
     Page<UserSummaryDto> getAllUsers(Pageable pageable);
 
-    void terminateUserSession(Long userId);
+    TerminateSessionResponse terminateUserSession(Long userId);
 
     ResetPasswordResponse resetUserPassword(Long userId);
 }

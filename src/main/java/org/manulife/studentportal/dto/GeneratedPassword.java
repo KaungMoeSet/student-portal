@@ -1,4 +1,4 @@
 package org.manulife.studentportal.dto;
 
-public class GeneratedPassword {
+public record GeneratedPassword (String rawPassword, String encodedPassword) {
 }
