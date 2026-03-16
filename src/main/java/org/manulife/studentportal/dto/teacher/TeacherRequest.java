@@ -4,8 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-import java.util.Set;
-
 @Data
 public class TeacherRequest {
     @NotBlank(message = "Username is required")
@@ -14,7 +12,4 @@ public class TeacherRequest {
 
     @Size(min = 6, message = "Password must be at least 6 characters if provided")
     private String password;
-
-    private Set<Long> classIds;
-    private Set<Long> subjectIds;
 }

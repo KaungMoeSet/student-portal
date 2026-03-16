@@ -7,8 +7,6 @@ import org.manulife.studentportal.service.AuthService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -29,7 +27,7 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<ChangePasswordResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+    public ResponseEntity<ChangePasswordResponse> completePasswordReset(@Valid @RequestBody ChangePasswordRequest request) {
         ChangePasswordResponse response = authService.changePassword(request);
         return ResponseEntity.ok(response);
     }

@@ -1,10 +1,10 @@
 package org.manulife.studentportal.service.impl;
 
-import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.manulife.studentportal.dto.subject.SubjectRequest;
 import org.manulife.studentportal.dto.subject.SubjectResponse;
 import org.manulife.studentportal.entity.Subject;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.SubjectMapper;
 import org.manulife.studentportal.repository.ClassSubjectRepository;
@@ -24,19 +24,22 @@ public class SubjectServiceImpl implements SubjectService {
     private final ClassSubjectRepository classSubjectRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public Page<SubjectResponse> getAllSubjects(Pageable pageable) {
         return subjectRepository.findAll(pageable)
                 .map(subjectMapper::toResponse);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public SubjectResponse getSubjectById(Long subjectId) {
-        Subject student = subjectRepository.findById(subjectId)
+        Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Subject not found"));
-        return subjectMapper.toResponse(student);
+        return subjectMapper.toResponse(subject);
     }
 
     @Override
+    @Transactional
     public SubjectResponse createSubject(SubjectRequest request) {
         validateUniqueCode(request.getCode());
 
@@ -48,6 +51,7 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     @Override
+    @Transactional
     public SubjectResponse updateSubject(Long subjectId, SubjectRequest request) {
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Subject not found"));
@@ -55,7 +59,7 @@ public class SubjectServiceImpl implements SubjectService {
         boolean inUse = classSubjectRepository.existsBySubjectId(subjectId);
 
         if (inUse) {
-            throw new ValidationException("Subject code cannot be changed after it is assigned to a class");
+            throw new BusinessConflictException("Subject code cannot be changed after it is assigned to a class");
         }
 
         if (!subject.getCode().equals(request.getCode())) {
@@ -75,7 +79,7 @@ public class SubjectServiceImpl implements SubjectService {
                 .orElseThrow(() -> new ResourceNotFoundException("Subject not found"));
 
         if (classSubjectRepository.existsBySubjectId(subjectId)) {
-            throw new ValidationException("Subject is assigned to a class and cannot be deleted");
+            throw new BusinessConflictException("Subject is assigned to a class and cannot be deleted");
         }
 
         subjectRepository.delete(subject);
@@ -85,7 +89,7 @@ public class SubjectServiceImpl implements SubjectService {
     private void validateUniqueCode(String code) {
         subjectRepository.findByCode(code)
                 .ifPresent(u -> {
-                    throw new ValidationException("Subject code already exists");
+                    throw new BusinessConflictException("Subject code already exists");
                 });
     }
 }

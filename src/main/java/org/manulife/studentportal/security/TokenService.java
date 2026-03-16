@@ -4,6 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -53,5 +57,34 @@ public class TokenService {
     public boolean hasActiveSession(Long userId) {
         String key = ACTIVE_SESSION_PREFIX + userId;
         return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+
+    /**
+     * Batch lookup for admin list views to avoid one Redis call per user row.
+     */
+    public Set<Long> findUsersWithActiveSessions(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Set.of();
+        }
+
+        List<Long> orderedUserIds = userIds.stream().toList();
+        List<String> keys = orderedUserIds.stream()
+                .map(userId -> ACTIVE_SESSION_PREFIX + userId)
+                .toList();
+
+        List<String> sessionValues = redisTemplate.opsForValue().multiGet(keys);
+        Set<Long> activeUserIds = new LinkedHashSet<>();
+
+        if (sessionValues == null) {
+            return activeUserIds;
+        }
+
+        for (int i = 0; i < orderedUserIds.size(); i++) {
+            if (sessionValues.get(i) != null) {
+                activeUserIds.add(orderedUserIds.get(i));
+            }
+        }
+
+        return activeUserIds;
     }
 }

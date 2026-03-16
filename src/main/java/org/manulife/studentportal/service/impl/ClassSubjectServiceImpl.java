@@ -1,13 +1,13 @@
 package org.manulife.studentportal.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import jakarta.validation.ValidationException;
 import org.manulife.studentportal.dto.teacher.AssignTeacherRequest;
 import org.manulife.studentportal.dto.teacher.ClassSubjectResponse;
 import org.manulife.studentportal.entity.ClassSubject;
 import org.manulife.studentportal.entity.Classroom;
 import org.manulife.studentportal.entity.Subject;
 import org.manulife.studentportal.entity.Teacher;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.ClassSubjectMapper;
 import org.manulife.studentportal.repository.ClassSubjectRepository;
@@ -51,7 +51,7 @@ public class ClassSubjectServiceImpl implements ClassSubjectService {
         try {
             classSubject = classSubjectRepository.save(classSubject);
         } catch (DataIntegrityViolationException ex) {
-            throw new ValidationException("This classroom already has a teacher for this subject");
+            throw new BusinessConflictException("This classroom already has a teacher for this subject");
         }
 
         return classSubjectMapper.toResponse(classSubject);
@@ -64,7 +64,7 @@ public class ClassSubjectServiceImpl implements ClassSubjectService {
                 .orElseThrow(() -> new ResourceNotFoundException("ClassSubject not found"));
 
         if (examSubjectRepository.existsByClassSubjectId(classSubjId)) {
-            throw new ValidationException("Cannot unassign teacher: exams are scheduled for this class/subject.");
+            throw new BusinessConflictException("Cannot unassign teacher: exams are scheduled for this class/subject.");
         }
 
         classSubjectRepository.delete(classSubject);

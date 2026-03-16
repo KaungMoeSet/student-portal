@@ -49,6 +49,11 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidPasswordResetException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPasswordReset(InvalidPasswordResetException ex, WebRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, WebRequest request) {
         Map<String, String> validationErrors = new LinkedHashMap<>();
@@ -75,6 +80,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({IllegalStateException.class})
     public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex, WebRequest request) {
+        return buildError(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(BusinessConflictException.class)
+    public ResponseEntity<ErrorResponse> handleBusinessConflict(BusinessConflictException ex, WebRequest request) {
         return buildError(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), request);
     }
 

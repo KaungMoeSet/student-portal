@@ -6,7 +6,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface UserService {
 
-    CreateUserResponse createUser(CreateUserRequest request);
+    CreateUserResponse createAdminUser(CreateUserRequest request);
 
     void deleteUser(Long userId);
 

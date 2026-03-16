@@ -48,9 +48,9 @@ public class AdminExamController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Object> deleteExamCycle(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteExamCycle(@PathVariable Long id) {
         examCycleService.delete(id);
-        return ResponseEntity.ok("Successfully deleted exam cycle");
+        return ResponseEntity.noContent().build();
     }
 
     // Exam subjects
@@ -60,8 +60,8 @@ public class AdminExamController {
     }
 
     @DeleteMapping("/subjects/{id}")
-    public ResponseEntity<Object> removeExamSubject(@PathVariable Long id) {
+    public ResponseEntity<Void> removeExamSubject(@PathVariable Long id) {
         examSubjectService.delete(id);
-        return ResponseEntity.ok("Successfully deleted exam subject");
+        return ResponseEntity.noContent().build();
     }
 }

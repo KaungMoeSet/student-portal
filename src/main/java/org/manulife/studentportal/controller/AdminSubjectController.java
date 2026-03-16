@@ -43,8 +43,8 @@ public class AdminSubjectController {
     }
 
     @DeleteMapping("/{subjectId}")
-    public ResponseEntity<Object> deleteSubject(@PathVariable Long subjectId) {
+    public ResponseEntity<Void> deleteSubject(@PathVariable Long subjectId) {
         subjectService.deleteSubject(subjectId);
-        return ResponseEntity.ok("Successfully deleted subject");
+        return ResponseEntity.noContent().build();
     }
 }

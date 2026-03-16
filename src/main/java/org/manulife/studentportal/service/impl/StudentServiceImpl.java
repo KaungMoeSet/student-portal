@@ -5,6 +5,7 @@ import org.manulife.studentportal.dto.GeneratedPassword;
 import org.manulife.studentportal.dto.student.*;
 import org.manulife.studentportal.entity.*;
 import org.manulife.studentportal.enums.Role;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.StudentMapper;
 import org.manulife.studentportal.repository.*;
@@ -34,14 +35,15 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional(readOnly = true)
     public Page<StudentResponse> getAllStudents(Pageable pageable) {
-        return studentRepo.findAll(pageable)
+        return studentRepo.findAllForAdmin(pageable)
                 .map(studentMapper::toResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
     public StudentAdminDetailResponse getStudentById(Long studentId) {
-        Student student = findStudent(studentId);
+        Student student = studentRepo.findAdminDetailById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
         List<ClassroomAssignmentView> assignments = student.getClassroom() == null
                 ? List.of()
@@ -55,6 +57,7 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional
     public StudentResponse createStudent(CreateStudentRequest request) {
+        validateUsernameAvailable(request.getUsername());
         GeneratedPassword password = passwordService.createPassword(request.getPassword());
 
         User user = createUser(request, password.encodedPassword());
@@ -75,6 +78,7 @@ public class StudentServiceImpl implements StudentService {
         Student student = findStudent(studentId);
 
         User user = student.getUser();
+        validateUsernameAvailable(request.getUsername(), user.getId());
         user.setUsername(request.getUsername());
 
         userRepo.save(user);
@@ -87,11 +91,11 @@ public class StudentServiceImpl implements StudentService {
         Student student = findStudent(studentId);
 
         if (markRepo.existsByStudentId(studentId)) {
-            throw new IllegalArgumentException("Cannot delete student with recorded marks");
+            throw new BusinessConflictException("Cannot delete student with recorded marks");
         }
 
         if (student.getClassroom() != null) {
-            throw new IllegalArgumentException("Cannot delete student with assigned classroom");
+            throw new BusinessConflictException("Cannot delete student with assigned classroom");
         }
 
         User user = student.getUser();
@@ -111,7 +115,7 @@ public class StudentServiceImpl implements StudentService {
         }
 
         if (markRepo.existsByStudentIdAndExamSubjectClassSubjectClassroomIdNot(studentId, classroomId)) {
-            throw new IllegalArgumentException("Cannot assign student to a different classroom with recorded marks");
+            throw new BusinessConflictException("Cannot assign student to a different classroom with recorded marks");
         }
 
         student.setClassroom(classroom);
@@ -128,7 +132,7 @@ public class StudentServiceImpl implements StudentService {
         }
 
         if (markRepo.existsByStudentId(studentId)) {
-            throw new IllegalArgumentException("Cannot remove classroom from student with recorded marks");
+            throw new BusinessConflictException("Cannot remove classroom from student with recorded marks");
         }
 
         student.setClassroom(null);
@@ -148,5 +152,17 @@ public class StudentServiceImpl implements StudentService {
     private Student findStudent(Long studentId) {
         return studentRepo.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+    }
+
+    private void validateUsernameAvailable(String username) {
+        if (userRepo.existsByUsername(username)) {
+            throw new BusinessConflictException("Username already exists");
+        }
+    }
+
+    private void validateUsernameAvailable(String username, Long currentUserId) {
+        if (userRepo.existsByUsernameAndIdNot(username, currentUserId)) {
+            throw new BusinessConflictException("Username already exists");
+        }
     }
 }
