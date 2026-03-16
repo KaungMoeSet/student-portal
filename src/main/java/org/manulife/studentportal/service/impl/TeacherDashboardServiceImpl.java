@@ -12,6 +12,7 @@ import org.manulife.studentportal.dto.student.StudentExamResult;
 import org.manulife.studentportal.dto.student.StudentSubjectInfo;
 import org.manulife.studentportal.dto.teacher.TeacherOverviewResponse;
 import org.manulife.studentportal.entity.*;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.ClassroomMapper;
 import org.manulife.studentportal.mapper.ExamMapper;
@@ -22,16 +23,13 @@ import org.manulife.studentportal.repository.ClassSubjectRepository;
 import org.manulife.studentportal.repository.ExamSubjectRepository;
 import org.manulife.studentportal.repository.MarkRepository;
 import org.manulife.studentportal.repository.StudentRepository;
-import org.manulife.studentportal.repository.TeacherRepository;
+import org.manulife.studentportal.repository.projection.StudentMarkView;
 import org.manulife.studentportal.repository.projection.ExamScheduleView;
 import org.manulife.studentportal.repository.projection.ClassroomAssignmentView;
-import org.manulife.studentportal.security.CustomUserDetails;
 import org.manulife.studentportal.service.TeacherDashboardService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +42,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class TeacherDashboardServiceImpl implements TeacherDashboardService {
 
-    private final TeacherRepository teacherRepository;
+    private final TeacherAccessHelper teacherAccessHelper;
     private final StudentRepository studentRepository;
     private final ClassSubjectRepository classSubjectRepository;
     private final ExamSubjectRepository examSubjectRepository;
@@ -58,7 +56,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     @Override
     @Transactional(readOnly = true)
     public TeacherOverviewResponse getOverview() {
-        Teacher teacher = getCurrentLoginTeacher();
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
 
         List<ClassroomAssignmentView> assignments = classSubjectRepository.findAssignmentsByTeacherId(teacher.getId());
         Set<ClassroomResponse> classes = classroomMapper.toClassroomResponseSet(assignments);
@@ -70,7 +68,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
 
         int studentCount = classroomIds.isEmpty()
                 ? 0
-                : studentRepository.findByClassroomIdIn(classroomIds).size();
+                : Math.toIntExact(studentRepository.countByClassroomIdIn(classroomIds));
 
         List<ExamScheduleView> upcomingExamViews = examSubjectRepository.findScheduleByTeacherId(teacher.getId()).stream()
                 .filter(exam -> exam.getStartTime() != null && !exam.getStartTime().isBefore(LocalDateTime.now()))
@@ -85,7 +83,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     @Override
     @Transactional(readOnly = true)
     public Set<ClassroomResponse> getAssignedClasses() {
-        Teacher teacher = getCurrentLoginTeacher();
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
 
         List<ClassroomAssignmentView> assignments = classSubjectRepository.findAssignmentsByTeacherId(teacher.getId());
         log.info("Teacher {} has {} class assignments", teacher.getUser().getUsername(), assignments.size());
@@ -115,7 +113,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     @Override
     @Transactional(readOnly = true)
     public Set<SubjectResponse> getAssignedSubjects() {
-        Teacher teacher = getCurrentLoginTeacher();
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
 
         List<ClassroomAssignmentView> assignments = classSubjectRepository.findAssignmentsByTeacherId(teacher.getId());
         log.info("Teacher {} has {} subject assignments", teacher.getUser().getUsername(), assignments.size());
@@ -124,38 +122,43 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<StudentResponse> getStudentsInClass(Long classId, Pageable pageable) {
-        Teacher teacher = getCurrentLoginTeacher();
+    public Page<StudentResponse> getStudentsInClassroom(Long classroomId, Pageable pageable) {
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
+        teacherAccessHelper.assertAssignedToClassroom(teacher.getId(), classroomId, "Access denied to this classroom");
+        log.info("Teacher {} is assigned to classroom {}", teacher.getUser().getUsername(), classroomId);
 
-        boolean assigned = classSubjectRepository.existsByTeacherIdAndClassroomId(teacher.getId(), classId);
-        log.info("Teacher {} is assigned to class {}", teacher.getUser().getUsername(), classId);
-        if (!assigned) {
-            throw new AccessDeniedException("Access denied to this class");
-        }
+        Page<Student> students = studentRepository.findByClassroomId(classroomId, pageable);
+        List<Long> studentUserIds = students.stream()
+                .map(student -> student.getUser().getId())
+                .toList();
 
-        Page<Student> students = studentRepository.findByClassroomId(classId, pageable);
-        log.info("Teacher {} has {} students in class {}", teacher.getUser().getUsername(), students.getTotalElements(), classId);
-        return students.map(student -> toTeacherClassStudentResponse(student, classId, teacher.getId()));
+        Map<Long, List<StudentMarkView>> markViewsByStudentUserId =
+                studentUserIds.isEmpty()
+                        ? Map.of()
+                        : markRepository.findViewsByStudentUserIdsAndClassroomIdAndTeacherId(studentUserIds, classroomId, teacher.getId())
+                        .stream()
+                        .collect(Collectors.groupingBy(StudentMarkView::getStudentUserId));
+
+        log.info("Teacher {} has {} students in classroom {}", teacher.getUser().getUsername(), students.getTotalElements(), classroomId);
+        return students.map(student -> toTeacherClassStudentResponse(
+                student,
+                markViewsByStudentUserId.getOrDefault(student.getUser().getId(), List.of())
+        ));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ExamResponse> getMyExams(Long classId) {
-        Teacher teacher = getCurrentLoginTeacher();
+    public List<ExamResponse> getClassroomExams(Long classroomId) {
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
+        teacherAccessHelper.assertAssignedToClassroom(teacher.getId(), classroomId, "Access denied to this classroom");
 
-        boolean assigned = classSubjectRepository.existsByTeacherIdAndClassroomId(teacher.getId(), classId);
-        if (!assigned) {
-            throw new AccessDeniedException("Access denied to this class");
-        }
-
-        List<ExamScheduleView> exams = examSubjectRepository.findScheduleByTeacherId(teacher.getId()).stream()
-                .filter(exam -> Objects.equals(exam.getClassroomId(), classId))
-                .toList();
-        log.info("Teacher {} has {} exams in class {}", teacher.getUser().getUsername(), exams.size(), classId);
+        List<ExamScheduleView> exams = examSubjectRepository.findScheduleByTeacherIdAndClassroomId(teacher.getId(), classroomId);
+        log.info("Teacher {} has {} exams in classroom {}", teacher.getUser().getUsername(), exams.size(), classroomId);
         return examMapper.toResponseList(exams);
     }
 
     @Override
+    @Transactional
     public MarkActionResponse submitMarks(Long examId, List<MarkRequest> requests) {
         ExamSubject exam = findTeacherOwnedExam(examId);
 
@@ -167,13 +170,11 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
                     .build();
         }
 
-        // Ensure students belong to the classroom of this classSubject
+        // Ensure students belong to the classroom for this exam's class-subject
         Long classroomId = exam.getClassSubject().getClassroom().getId();
 
         List<Long> studentIds = requests.stream().map(MarkRequest::getStudentId).toList();
-        List<Student> students = studentRepository.findByClassroomIdIn(Set.of(classroomId)).stream()
-                .filter(s -> studentIds.contains(s.getId()))
-                .toList();
+        List<Student> students = studentRepository.findByClassroomIdAndIdIn(classroomId, studentIds);
 
         if (students.isEmpty()) {
             return MarkActionResponse.builder()
@@ -187,6 +188,8 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
         // Map for quick lookup
         var studentMap = students.stream()
                 .collect(Collectors.toMap(Student::getId, s -> s));
+        var existingMarksByStudentId = markRepository.findByExamSubjectIdAndStudentIdIn(examId, studentMap.keySet()).stream()
+                .collect(Collectors.toMap(mark -> mark.getStudent().getId(), mark -> mark, (left, right) -> left));
 
         List<Mark> marksToSave = new java.util.ArrayList<>();
         int createdCount = 0;
@@ -196,19 +199,19 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
             Student student = studentMap.get(req.getStudentId());
             if (student == null) {
                 skippedCount++;
-                continue; // ignore invalid studentId not in class
+                continue; // ignore invalid studentId not in classroom
             }
 
-            Optional<Mark> existing = markRepository.findByStudentIdAndExamSubjectId(student.getId(), examId);
-            if (existing.isPresent()) {
+            Mark existing = existingMarksByStudentId.get(student.getId());
+            if (existing != null) {
                 updatedCount++;
             } else {
                 createdCount++;
             }
-            Mark mark = existing.orElseGet(Mark::new);
+            Mark mark = existing == null ? new Mark() : existing;
             mark.setStudent(student);
             mark.setExamSubject(exam);
-            mark.setScore(req.getMarksObtained().intValue());
+            mark.setScore(validateRequestedScore(exam, req));
             marksToSave.add(mark);
         }
 
@@ -225,6 +228,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     }
 
     @Override
+    @Transactional
     public MarkActionResponse updateMarks(Long examId, List<MarkRequest> requests) {
         ExamSubject exam = findTeacherOwnedExam(examId);
 
@@ -239,20 +243,28 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
         Long classroomId = exam.getClassSubject().getClassroom().getId();
         int updatedCount = 0;
 
+        List<Long> requestedStudentIds = requests.stream().map(MarkRequest::getStudentId).toList();
+        Map<Long, Student> studentsById = studentRepository.findByIdIn(requestedStudentIds).stream()
+                .collect(Collectors.toMap(Student::getId, student -> student));
+
+        Map<Long, Mark> marksByStudentId = markRepository.findByExamSubjectIdAndStudentIdIn(examId, requestedStudentIds).stream()
+                .collect(Collectors.toMap(mark -> mark.getStudent().getId(), mark -> mark, (left, right) -> left));
+
         for (MarkRequest req : requests) {
-            Student student = studentRepository.findById(req.getStudentId())
+            Student student = Optional.ofNullable(studentsById.get(req.getStudentId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
             if (student.getClassroom() == null || !Objects.equals(student.getClassroom().getId(), classroomId)) {
                 throw new AccessDeniedException("Cannot update mark for student outside this exam classroom");
             }
 
-            Mark mark = markRepository.findByStudentIdAndExamSubjectId(req.getStudentId(), examId)
+            Mark mark = Optional.ofNullable(marksByStudentId.get(req.getStudentId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Mark not found for this student and exam"));
-            mark.setScore(req.getMarksObtained().intValue());
-            markRepository.save(mark);
+            mark.setScore(validateRequestedScore(exam, req));
             updatedCount++;
         }
+
+        markRepository.saveAll(marksByStudentId.values());
 
         return MarkActionResponse.builder()
                 .examId(examId)
@@ -263,6 +275,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     }
 
     @Override
+    @Transactional
     public MarkActionResponse deleteMark(Long examId, Long studentId) {
         findTeacherOwnedExam(examId);
 
@@ -279,16 +292,12 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
                 .build();
     }
 
-    private StudentResponse toTeacherClassStudentResponse(Student student, Long classId, Long teacherId) {
-        List<org.manulife.studentportal.repository.projection.StudentMarkView> markViews =
-                markRepository.findViewsByStudentUserId(student.getUser().getId()).stream()
-                        .filter(view -> Objects.equals(view.getClassroomId(), classId)
-                                && Objects.equals(view.getTeacherId(), teacherId))
-                        .toList();
+    private StudentResponse toTeacherClassStudentResponse(Student student,
+                                                          List<StudentMarkView> markViews) {
 
         List<StudentSubjectInfo> subjects = markViews.stream()
                 .collect(Collectors.toMap(
-                        org.manulife.studentportal.repository.projection.StudentMarkView::getSubjectId,
+                        StudentMarkView::getSubjectId,
                         view -> StudentSubjectInfo.builder()
                                 .subject(view.getSubjectName())
                                 .subjectCode(view.getSubjectCode())
@@ -320,24 +329,24 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     }
 
     private ExamSubject findTeacherOwnedExam(Long examId) {
-        Teacher teacher = getCurrentLoginTeacher();
-        ExamSubject exam = examSubjectRepository.findById(examId)
-                .orElseThrow(() -> new ResourceNotFoundException("Exam not found"));
-
-        if (!exam.getClassSubject().getTeacher().getId().equals(teacher.getId())) {
-            throw new AccessDeniedException("Cannot mark this exam");
-        }
-
-        return exam;
+        Teacher teacher = teacherAccessHelper.requireCurrentTeacher();
+        return teacherAccessHelper.requireOwnedExam(teacher.getId(), examId, "Cannot mark this exam", "Exam not found");
     }
 
-    private Teacher getCurrentLoginTeacher() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof CustomUserDetails user)) {
-            throw new AccessDeniedException("Unauthenticated");
+    private int validateRequestedScore(ExamSubject exam, MarkRequest request) {
+        double marks = request.getMarksObtained();
+        if (marks < 0) {
+            throw new BusinessConflictException("Marks must be zero or greater.");
         }
 
-        return teacherRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
+        if (marks % 1 != 0) {
+            throw new BusinessConflictException("Marks must be a whole number.");
+        }
+
+        if (exam.getMaxMarks() != null && marks > exam.getMaxMarks()) {
+            throw new BusinessConflictException("Marks cannot exceed exam max marks.");
+        }
+
+        return (int) marks;
     }
 }

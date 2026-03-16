@@ -4,7 +4,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.manulife.studentportal.annotation.IsTeacher;
 import org.manulife.studentportal.dto.classroom.ClassroomResponse;
-import org.manulife.studentportal.dto.exam.*;
+import org.manulife.studentportal.dto.exam.ExamCycleRequest;
+import org.manulife.studentportal.dto.exam.ExamCycleResponse;
+import org.manulife.studentportal.dto.exam.ExamResponse;
+import org.manulife.studentportal.dto.exam.ExamSubjectRequest;
+import org.manulife.studentportal.dto.exam.ExamSubjectResponse;
 import org.manulife.studentportal.dto.marks.MarkActionResponse;
 import org.manulife.studentportal.dto.marks.MarkRequest;
 import org.manulife.studentportal.dto.student.StudentResponse;
@@ -15,6 +19,7 @@ import org.manulife.studentportal.service.TeacherExamService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,20 +45,21 @@ public class TeacherController {
         return ResponseEntity.ok(dashboardService.getAssignedClasses());
     }
 
-    @GetMapping("/classes/{classId}/students")
-    public ResponseEntity<Page<StudentResponse>> getStudentsInClass(@PathVariable Long classId,
+    @GetMapping("/classes/{classroomId}/students")
+    public ResponseEntity<Page<StudentResponse>> getStudentsInClassroom(@PathVariable Long classroomId,
                                                                     @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return ResponseEntity.ok(dashboardService.getStudentsInClass(classId, pageable));
+        return ResponseEntity.ok(dashboardService.getStudentsInClassroom(classroomId, pageable));
     }
 
-    @GetMapping(value = "/classes/{classId}/exams")
-    public ResponseEntity<List<ExamResponse>> getMyExams(@PathVariable Long classId) {
-        return ResponseEntity.ok(dashboardService.getMyExams(classId));
+    @GetMapping(value = "/classes/{classroomId}/exams")
+    public ResponseEntity<List<ExamResponse>> getClassroomExams(@PathVariable Long classroomId) {
+        return ResponseEntity.ok(dashboardService.getClassroomExams(classroomId));
     }
 
     @PostMapping("/exam-cycles")
     public ResponseEntity<ExamCycleResponse> createExamCycle(@Valid @RequestBody ExamCycleRequest request) {
-        return ResponseEntity.ok(teacherExamService.createExamCycle(request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(teacherExamService.createExamCycle(request));
     }
 
     @PutMapping("/exam-cycles/{cycleId}")
@@ -63,20 +69,21 @@ public class TeacherController {
     }
 
     @DeleteMapping("/exam-cycles/{cycleId}")
-    public ResponseEntity<Object> deleteExamCycle(@PathVariable Long cycleId) {
+    public ResponseEntity<Void> deleteExamCycle(@PathVariable Long cycleId) {
         teacherExamService.deleteExamCycle(cycleId);
-        return ResponseEntity.ok("Successfully deleted exam cycle");
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/exam-cycles/subjects")
     public ResponseEntity<ExamSubjectResponse> addExamSubject(@Valid @RequestBody ExamSubjectRequest request) {
-        return ResponseEntity.ok(teacherExamService.createExamSubject(request));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(teacherExamService.createExamSubject(request));
     }
 
     @DeleteMapping("/exam-cycles/subjects/{examSubjectId}")
-    public ResponseEntity<Object> removeExamSubject(@PathVariable Long examSubjectId) {
+    public ResponseEntity<Void> removeExamSubject(@PathVariable Long examSubjectId) {
         teacherExamService.removeExamSubject(examSubjectId);
-        return ResponseEntity.ok("Successfully deleted exam subject");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/subjects")
