@@ -21,9 +21,9 @@ public interface TeacherDashboardService {
 
     Set<SubjectResponse> getAssignedSubjects();
 
-    Page<StudentResponse> getStudentsInClass(Long classId, Pageable pageable);
+    Page<StudentResponse> getStudentsInClassroom(Long classroomId, Pageable pageable);
 
-    List<ExamResponse> getMyExams(Long classId);
+    List<ExamResponse> getClassroomExams(Long classroomId);
 
     MarkActionResponse submitMarks(Long examId, List<MarkRequest> marks);
 

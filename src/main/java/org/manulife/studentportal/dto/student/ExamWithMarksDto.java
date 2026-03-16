@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 @Data
 @Builder
 public class ExamWithMarksDto {
+    private Long examSubjectId;
     private Long examId;
     private String examName;
     private LocalDateTime examDate;

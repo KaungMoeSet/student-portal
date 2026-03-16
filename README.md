@@ -52,6 +52,24 @@ erDiagram
 - `/api/teacher/me/*` - teacher dashboard, classes, exams, marks management.
 - `/api/student/me/*` - student exams, grades, overall grade, and overview.
 
+## Refactor Notes (March 2026)
+
+### Admin domain
+
+- Standardized delete/remove responses to `204 No Content` across admin controllers.
+- Added explicit `BusinessConflictException` usage for admin business-rule conflicts.
+- Improved list/detail read performance with targeted `@EntityGraph` admin queries.
+- Improved auth hardening for password reset completion and JWT configuration fail-fast checks.
+- Cleaned naming consistency in classroom/admin service contracts.
+
+### Teacher domain
+
+- Standardized exam create/delete responses (`201` for create, `204` for delete).
+- Extracted shared teacher auth/ownership checks into `TeacherAccessHelper`.
+- Reduced query hotspots in teacher dashboard mark/exam flows with batched repository queries.
+- Aligned teacher naming from `classId` to `classroomId` in controller/service symbols.
+- Added mark value validation to reject negative, fractional, and above-max scores.
+
 ## How to Run
 
 ### Option A: Docker Compose (app + MySQL + Redis)

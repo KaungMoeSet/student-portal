@@ -1,6 +1,5 @@
 package org.manulife.studentportal.service.impl;
 
-import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.manulife.studentportal.dto.GeneratedPassword;
 import org.manulife.studentportal.dto.teacher.CreateTeacherResponse;
@@ -9,6 +8,7 @@ import org.manulife.studentportal.dto.teacher.TeacherResponse;
 import org.manulife.studentportal.entity.Teacher;
 import org.manulife.studentportal.entity.User;
 import org.manulife.studentportal.enums.Role;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.TeacherMapper;
 import org.manulife.studentportal.repository.ClassSubjectRepository;
@@ -38,7 +38,7 @@ public class TeacherServiceImpl implements TeacherService {
     @Override
     @Transactional(readOnly = true)
     public Page<TeacherResponse> getAllTeachers(Pageable pageable) {
-        return teacherRepository.findAll(pageable)
+        return teacherRepository.findAllForAdmin(pageable)
                 .map(teacherMapper::toResponse);
     }
 
@@ -48,7 +48,7 @@ public class TeacherServiceImpl implements TeacherService {
         List<ClassroomAssignmentView> assignments = classSubjectRepository.findAssignmentsByTeacherId(teacherId);
         if (assignments.isEmpty()) {
             // Check if teacher exists
-            Teacher teacher = teacherRepository.findById(teacherId)
+            Teacher teacher = teacherRepository.findAdminDetailById(teacherId)
                     .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
             // Return empty assignments
             return TeacherResponse.builder()
@@ -64,7 +64,9 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional
     public CreateTeacherResponse createTeacher(TeacherRequest request) {
+        validateUsernameAvailable(request.getUsername());
 
         GeneratedPassword password = passwordService.createPassword(request.getPassword());
 
@@ -83,11 +85,13 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional
     public TeacherResponse updateTeacher(Long teacherId, TeacherRequest request) {
 
         Teacher teacher = findTeacher(teacherId);
         User user = teacher.getUser();
 
+        validateUsernameAvailable(request.getUsername(), user.getId());
         user.setUsername(request.getUsername());
 
         userRepository.save(user);
@@ -96,11 +100,12 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional
     public void deleteTeacher(Long teacherId) {
         Teacher teacher = findTeacher(teacherId);
 
         if (classSubjectRepository.existsByTeacherId(teacherId)) {
-            throw new ValidationException("Cannot delete teacher while assigned to classes/subjects. Unassign first.");
+            throw new BusinessConflictException("Cannot delete teacher while assigned to classes/subjects. Unassign first.");
         }
 
         User user = teacher.getUser();
@@ -128,5 +133,17 @@ public class TeacherServiceImpl implements TeacherService {
         teacher.setUser(user);
 
         return teacher;
+    }
+
+    private void validateUsernameAvailable(String username) {
+        if (userRepository.existsByUsername(username)) {
+            throw new BusinessConflictException("Username already exists");
+        }
+    }
+
+    private void validateUsernameAvailable(String username, Long currentUserId) {
+        if (userRepository.existsByUsernameAndIdNot(username, currentUserId)) {
+            throw new BusinessConflictException("Username already exists");
+        }
     }
 }

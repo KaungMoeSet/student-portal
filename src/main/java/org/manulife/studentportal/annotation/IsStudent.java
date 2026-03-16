@@ -9,6 +9,6 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
-@PreAuthorize("hasRole('STUDENT') or hasRole('ADMIN')")
+@PreAuthorize("hasRole('STUDENT')")
 public @interface IsStudent {
 }

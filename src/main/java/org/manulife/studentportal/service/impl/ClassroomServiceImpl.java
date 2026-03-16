@@ -6,6 +6,7 @@ import org.manulife.studentportal.dto.classroom.ClassroomRequest;
 import org.manulife.studentportal.dto.classroom.ClassroomResponse;
 import org.manulife.studentportal.entity.Classroom;
 import org.manulife.studentportal.entity.Student;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.ClassroomMapper;
 import org.manulife.studentportal.repository.ClassSubjectRepository;
@@ -38,8 +39,8 @@ public class ClassroomServiceImpl implements ClassroomService {
     @Override
     @Transactional(readOnly = true)
     public ClassroomDetailResponse getClassroomDetail(Long classroomId) {
-        Classroom classroom = classroomRepository.findById(classroomId)
-                .orElseThrow(() -> new ResourceNotFoundException("Class not found with classroomId: " + classroomId));
+        Classroom classroom = classroomRepository.findAdminDetailById(classroomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with id: " + classroomId));
 
         List<Student> students = classroom.getStudents();
         var assignments = classSubjectRepository.findAssignmentsByClassroomId(classroomId);
@@ -48,7 +49,10 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public ClassroomResponse createClass(ClassroomRequest request) {
+    @Transactional
+    public ClassroomResponse createClassroom(ClassroomRequest request) {
+        validateClassroomNameAvailable(request.getName());
+
         Classroom classroom = new Classroom();
         classroom.setName(request.getName());
 
@@ -58,9 +62,11 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     @Transactional
-    public ClassroomResponse updateClass(Long classroomId, ClassroomRequest request) {
+    public ClassroomResponse updateClassroom(Long classroomId, ClassroomRequest request) {
         Classroom classroom = classroomRepository.findById(classroomId)
-                .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with classroomId: " + classroomId));
+                .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with id: " + classroomId));
+
+        validateClassroomNameAvailable(request.getName(), classroomId);
 
         classroom.setName(request.getName());
 
@@ -69,15 +75,27 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     @Transactional
-    public void deleteClass(Long classroomId) {
+    public void deleteClassroom(Long classroomId) {
         Classroom classroom = classroomRepository.findById(classroomId)
-                .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with classroomId: " + classroomId));
+                .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with id: " + classroomId));
 
         if (!classroom.getStudents().isEmpty() || classSubjectRepository.existsByClassroomId(classroomId)
                 || examCycleRepository.existsByClassroomId(classroomId)) {
-            throw new IllegalStateException("Cannot delete classroom that's in use");
+            throw new BusinessConflictException("Cannot delete classroom that's in use");
         }
 
         classroomRepository.deleteById(classroomId);
+    }
+
+    private void validateClassroomNameAvailable(String name) {
+        if (classroomRepository.existsByName(name)) {
+            throw new BusinessConflictException("Classroom name already exists");
+        }
+    }
+
+    private void validateClassroomNameAvailable(String name, Long classroomId) {
+        if (classroomRepository.existsByNameAndIdNot(name, classroomId)) {
+            throw new BusinessConflictException("Classroom name already exists");
+        }
     }
 }

@@ -12,9 +12,9 @@ public interface ClassroomService {
 
     ClassroomDetailResponse getClassroomDetail(Long classroomId);
 
-    ClassroomResponse createClass(ClassroomRequest request);
+    ClassroomResponse createClassroom(ClassroomRequest request);
 
-    ClassroomResponse updateClass(Long classroomId, ClassroomRequest request);
+    ClassroomResponse updateClassroom(Long classroomId, ClassroomRequest request);
 
-    void deleteClass(Long classroomId);
+    void deleteClassroom(Long classroomId);
 }

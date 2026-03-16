@@ -1,11 +1,11 @@
 package org.manulife.studentportal.service.impl;
 
-import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.manulife.studentportal.dto.exam.ExamCycleRequest;
 import org.manulife.studentportal.dto.exam.ExamCycleResponse;
 import org.manulife.studentportal.entity.Classroom;
 import org.manulife.studentportal.entity.ExamCycle;
+import org.manulife.studentportal.exception.BusinessConflictException;
 import org.manulife.studentportal.exception.ResourceNotFoundException;
 import org.manulife.studentportal.mapper.ExamCycleMapper;
 import org.manulife.studentportal.repository.ClassroomRepository;
@@ -29,6 +29,8 @@ public class ExamCycleServiceImpl implements ExamCycleService {
     @Override
     @Transactional
     public ExamCycleResponse create(ExamCycleRequest request) {
+        validateExamCycleNameAvailable(request.name(), request.classroomId());
+
         ExamCycle examCycle = new ExamCycle();
         apply(examCycle, request);
         return examCycleMapper.toResponse(examCycleRepository.save(examCycle));
@@ -42,8 +44,10 @@ public class ExamCycleServiceImpl implements ExamCycleService {
         // Prevent changing classroom when exam subjects already exist
         if (!examCycle.getClassroom().getId().equals(request.classroomId())
                 && examSubjectRepository.existsByExamCycleId(examCycle.getId())) {
-            throw new ValidationException("Cannot move exam cycle to a different classroom while exam subjects exist.");
+            throw new BusinessConflictException("Cannot move exam cycle to a different classroom while exam subjects exist.");
         }
+
+        validateExamCycleNameAvailable(request.name(), request.classroomId(), examCycle.getId());
 
         apply(examCycle, request);
         return examCycleMapper.toResponse(examCycleRepository.save(examCycle));
@@ -60,7 +64,7 @@ public class ExamCycleServiceImpl implements ExamCycleService {
     @Override
     @Transactional(readOnly = true)
     public Page<ExamCycleResponse> getAll(Pageable pageable) {
-        return examCycleRepository.findAll(pageable)
+        return examCycleRepository.findAllForAdmin(pageable)
                 .map(examCycleMapper::toResponse);
     }
 
@@ -70,7 +74,7 @@ public class ExamCycleServiceImpl implements ExamCycleService {
         ExamCycle examCycle = findExamCycle(id);
 
         if (examSubjectRepository.existsByExamCycleId(examCycle.getId())) {
-            throw new ValidationException("Cannot delete exam cycle while exam subjects exist.");
+            throw new BusinessConflictException("Cannot delete exam cycle while exam subjects exist.");
         }
 
         examCycleRepository.delete(examCycle);
@@ -86,5 +90,17 @@ public class ExamCycleServiceImpl implements ExamCycleService {
     private ExamCycle findExamCycle(Long id) {
         return examCycleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Exam cycle not found"));
+    }
+
+    private void validateExamCycleNameAvailable(String name, Long classroomId) {
+        if (examCycleRepository.existsByNameAndClassroomId(name, classroomId)) {
+            throw new BusinessConflictException("Exam cycle name already exists for this classroom.");
+        }
+    }
+
+    private void validateExamCycleNameAvailable(String name, Long classroomId, Long examCycleId) {
+        if (examCycleRepository.existsByNameAndClassroomIdAndIdNot(name, classroomId, examCycleId)) {
+            throw new BusinessConflictException("Exam cycle name already exists for this classroom.");
+        }
     }
 }

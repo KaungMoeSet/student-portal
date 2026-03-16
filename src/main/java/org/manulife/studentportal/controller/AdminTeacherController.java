@@ -46,22 +46,32 @@ public class AdminTeacherController {
     }
 
     @DeleteMapping("/{teacherId}")
-    public ResponseEntity<Object> deleteTeacher(@PathVariable Long teacherId) {
+    public ResponseEntity<Void> deleteTeacher(@PathVariable Long teacherId) {
         teacherService.deleteTeacher(teacherId);
-        return ResponseEntity.ok("Successfully deleted teacher");
+        return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/class-subjects")
+    public ResponseEntity<ClassSubjectResponse> createTeacherAssignment(@Valid @RequestBody AssignTeacherRequest request) {
+        return buildAssignmentResponse(request);
+    }
+
+    @Deprecated
     @PutMapping("/class-subjects")
-    public ResponseEntity<ClassSubjectResponse> assignTeacher(@RequestBody AssignTeacherRequest request) {
+    public ResponseEntity<ClassSubjectResponse> assignTeacher(@Valid @RequestBody AssignTeacherRequest request) {
+        return buildAssignmentResponse(request);
+    }
+
+    private ResponseEntity<ClassSubjectResponse> buildAssignmentResponse(AssignTeacherRequest request) {
         ClassSubjectResponse assignedClassSubject = classSubjectService.createAssignment(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(assignedClassSubject);
     }
 
     @DeleteMapping("/class-subjects/{classSubjId}")
-    public ResponseEntity<Object> unassignTeacher(@PathVariable Long classSubjId ) {
+    public ResponseEntity<Void> unassignTeacher(@PathVariable Long classSubjId ) {
         classSubjectService.deleteAssignment(classSubjId);
-        return ResponseEntity.ok("Successfully unassigned teacher");
+        return ResponseEntity.noContent().build();
     }
 
 }

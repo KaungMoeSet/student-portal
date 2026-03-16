@@ -47,10 +47,10 @@ public class AdminStudentController {
     }
 
     @DeleteMapping("/{studentId}")
-    public ResponseEntity<Object> deleteStudent(@PathVariable Long studentId) {
+    public ResponseEntity<Void> deleteStudent(@PathVariable Long studentId) {
 
         studentService.deleteStudent(studentId);
-        return ResponseEntity.ok("Student deleted successfully");
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{studentId}/classroom/{classroomId}")
@@ -61,9 +61,9 @@ public class AdminStudentController {
     }
 
     @DeleteMapping("/{studentId}/classroom")
-    public ResponseEntity<Object> removeClassroom(@PathVariable Long studentId) {
+    public ResponseEntity<Void> removeClassroom(@PathVariable Long studentId) {
 
         studentService.removeClassroom(studentId);
-        return ResponseEntity.ok("Student removed from classroom successfully");
+        return ResponseEntity.noContent().build();
     }
 }

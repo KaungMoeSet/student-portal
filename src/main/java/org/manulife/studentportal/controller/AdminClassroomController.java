@@ -20,33 +20,33 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AdminClassroomController {
 
-    private final ClassroomService classService;
+    private final ClassroomService classroomService;
 
     @PostMapping
     public ResponseEntity<ClassroomResponse> createClassroom(@Valid @RequestBody ClassroomRequest request) {
-        ClassroomResponse response = classService.createClass(request);
+        ClassroomResponse response = classroomService.createClassroom(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
-    public ResponseEntity<Page<ClassroomResponse>> getAllClassroom(@PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(classService.getAllClassrooms(pageable));
+    public ResponseEntity<Page<ClassroomResponse>> getAllClassrooms(@PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(classroomService.getAllClassrooms(pageable));
     }
 
     @GetMapping("/{classroomId}")
     public ResponseEntity<ClassroomDetailResponse> getClassroomDetail(@PathVariable Long classroomId) {
-        return ResponseEntity.ok(classService.getClassroomDetail(classroomId));
+        return ResponseEntity.ok(classroomService.getClassroomDetail(classroomId));
     }
 
     @PutMapping("/{classroomId}")
     public ResponseEntity<ClassroomResponse> updateClassroom(@PathVariable Long classroomId, @Valid @RequestBody ClassroomRequest request) {
-        ClassroomResponse response = classService.updateClass(classroomId, request);
+        ClassroomResponse response = classroomService.updateClassroom(classroomId, request);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{classroomId}")
-    public ResponseEntity<Object> deleteClassroom(@PathVariable Long classroomId) {
-        classService.deleteClass(classroomId);
-        return ResponseEntity.ok("Successfully deleted classroom");
+    public ResponseEntity<Void> deleteClassroom(@PathVariable Long classroomId) {
+        classroomService.deleteClassroom(classroomId);
+        return ResponseEntity.noContent().build();
     }
 }
