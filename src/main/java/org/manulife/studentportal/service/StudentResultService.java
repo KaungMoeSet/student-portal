@@ -11,9 +11,17 @@ public interface StudentResultService {
 
     List<ExamWithMarksDto> getExamsWithMarks();
 
+    List<ExamWithMarksDto> getExamsWithMarks(Long studentId);
+
     List<SubjectGradeDto> getSubjectGrades();
+
+    List<SubjectGradeDto> getSubjectGrades(Long studentId);
 
     OverallGradeDto getOverallGrade();
 
+    OverallGradeDto getOverallGrade(Long studentId);
+
     StudentOverviewResponse getOverview();
+
+    StudentOverviewResponse getOverview(Long studentId);
 }
